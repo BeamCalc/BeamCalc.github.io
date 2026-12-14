@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reflector Beam Calculator</title>
+<meta name="claude:search" content="Interactive flashlight reflector beam simulator. Adjust reflector size, emitter area, emitter offset, gasket and camera exposure to see a simulated beam shot on a wall, a log illuminance profile, and predicted hotspot, corona and spill angles. Port of a Desmos calculator; similar to a throw and flood beam calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#e8ecef;--panel:#f6f8f9;--ink:#13212b;--mut:#5b6b77;--line:#cdd6dc;--acc:#0a766f;--wall:#05070a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c0f12;--panel:#151a1f;--ink:#dde6ec;--mut:#8b9ba7;--line:#263038;--acc:#4fd1c5}}
+:root[data-theme="dark"]{--bg:#0c0f12;--panel:#151a1f;--ink:#dde6ec;--mut:#8b9ba7;--line:#263038;--acc:#4fd1c5}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Instrument Sans",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:16px;grid-template-columns:minmax(0,310px) minmax(0,1fr)}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--mut);max-width:60ch}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+aside{display:grid;gap:10px;align-content:start}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px 4px}
+summary{cursor:pointer;font-weight:600;font-size:13px;padding:7px 0}
+.row{display:grid;grid-template-columns:1fr 66px;gap:0 8px;align-items:center;margin:0 0 5px}
+.row label{color:var(--mut);font-size:12px;line-height:1.25}
+.row input[type=number]{width:66px;font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 4px;text-align:right}
+.row input[type=range]{grid-column:1/-1;width:100%;height:14px;margin:2px 0 0;accent-color:var(--acc)}
+.stage{display:grid;gap:10px 16px;align-content:start;min-width:0;grid-template-columns:1fr}.side{display:grid;gap:12px;align-content:start;min-width:0}.top{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,274px)}@media (max-width:820px){.top{grid-template-columns:1fr}}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;align-content:start;min-width:0}.panel .wall{padding:8px}#refl{width:100%;height:auto}.tog{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut)}
+.wall{background:var(--wall);border-radius:10px;display:grid;place-items:center;padding:14px;border:1px solid var(--line)}
+canvas{max-width:100%;height:auto}
+#beam{width:min(100%,520px);aspect-ratio:1;border-radius:4px}
+.badge{display:none;margin-left:8px;font-size:11px;font-weight:600;color:#fff;background:#c2570c;border-radius:99px;padding:1px 8px;vertical-align:1px}.badge.on{display:inline-block}#reset{width:100%;margin:4px 0 8px;font-size:12px}#reset:disabled{opacity:.45;cursor:default}
+.cap{color:var(--mut);font-size:13px;margin:0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.stat span{color:var(--mut);font-size:13px}.stat.big b{font-size:26px}#stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;container-type:inline-size}#stats .stat{padding:10px 8px}#stats .stat b{font-size:clamp(16px,4.4cqw,26px)}#stats .stat span{display:block;font-size:clamp(11px,2.2cqw,13px);line-height:1.3}#angles{display:grid;gap:8px}#angles .stat{background:var(--bg)}#angles .stat b{font-size:17px}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto}
+.chart h2{font-size:15px;margin:0 0 6px;font-weight:600}
+#prof{width:100%;min-width:0;height:auto}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Reflector Beam Calculator</h1></div>
+<p>Set the reflector, emitter and gasket, then read the predicted beam angles, intensity and a simulated shot on the wall.</p>
+<button id="theme" type="button">Switch theme</button>
+</header>
+<aside id="controls"></aside>
+<section class="stage">
+<div class="top"><div class="panel"><div class="wall"><canvas id="beam" width="420" height="420" aria-label="Simulated beam on the wall"></canvas></div><label class="tog"><input type="checkbox" id="circ"><span>Show beam boundaries: hotspot (purple), corona (red), spill (orange), inner and outer</span></label><label class="tog"><input type="checkbox" id="grid"><span>Show distance grid (m)</span></label>
+<p class="cap" id="cap"></p></div><div class="panel"><b>Reflector cross-section</b><canvas id="refl" width="250" height="262" aria-label="Reflector, gasket and emitter cross-section"></canvas><p class="cap">Orange: emitter. Faint box: gasket. Dashed: focal plane. Lower dimension: emitter opening (latus rectum). Scales in mm.</p><div id="angles"></div></div></div>
+<div class="side"><div class="stats" id="stats"></div>
+<div class="chart"><h2>Illuminance across the wall (lux, log scale)</h2><canvas id="prof" width="760" height="300"></canvas></div></div>
+</section>
+</main>
+<script>
+const G=[
+["Reflector and emitter",[["D0","Reflector diameter (mm)",10,80,.1,18],["H0","Reflector depth (mm)",5,80,.1,12],["a","Emitter area (mm²)",.2,20,.01,5],["d","Emitter diameter (mm)",.51,5.1,.01,2*Math.sqrt(5/Math.PI)],["l","Bare emitter output (lm)",100,10000,10,3000]]],
+["Display",[["zoom","Zoom",1,8,.1,1],["con","Contrast",0,1,.01,1],["fs","f-stop",1,20,.1,4],["T","Distance to wall (m)",10,1000,1,100]]],
+["Advanced",[["h0","Emitter offset from focus (mm)",-.5,.5,.01,0],["hg","Gasket height above focal plane (mm)",0,2,.01,0],["dg","Gasket inner diameter (mm)",1,12,.1,5.3],["eref","Reflector efficiency",.5,1,.01,.85],["elens","Lens efficiency",.9,1,.01,.98],["iso","ISO",100,100000,100,100000],["sh","Shutter",1,200,1,60]]]];
+
+const S={},W={},$=id=>document.getElementById(id);
+G.forEach(([t,rows],gi)=>{const d=document.createElement("details");d.open=gi<2;d.innerHTML=`<summary>${t}</summary>`;
+rows.forEach(([k,lab,mn,mx,st,v])=>{S[k]=v;const r=document.createElement("div");r.className="row";
+r.innerHTML=`<label for="n_${k}">${lab}</label><input id="n_${k}" type="number" min="${mn}" max="${mx}" step="${st}" value="${v}"><input type="range" aria-label="${lab}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
+const [n,s]=r.querySelectorAll("input");const ui=x=>{n.value=+x.toFixed(3);s.value=x};W[k]=ui;const set=x=>{x=parseFloat(x);if(!isFinite(x))return;x=Math.min(mx,Math.max(mn,x));S[k]=x;ui(x);if(k==="a"){S.d=2*Math.sqrt(x/Math.PI);W.d(S.d)}if(k==="d"){S.a=Math.PI*x*x/4;W.a(S.a)}go()};
+n.onchange=()=>set(n.value);s.oninput=()=>set(s.value);d.appendChild(r)});$("controls").appendChild(d)});
+const adv=G[2][1],advBox=$("controls").lastChild;advBox.querySelector("summary").insertAdjacentHTML("beforeend",'<span class="badge" id="badge">Changed</span>');
+advBox.insertAdjacentHTML("beforeend",'<button type="button" id="reset" disabled>Restore advanced defaults</button>');
+function flag(){const ch=adv.some(r=>Math.abs(S[r[0]]-r[5])>1e-9);$("badge").classList.toggle("on",ch);$("reset").disabled=!ch}
+$("reset").onclick=()=>{adv.forEach(([k,,,,,v])=>{S[k]=v;W[k](v)});go()};
+$("theme").onclick=()=>{const r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dk?"light":"dark";go()};
+const DEG=180/Math.PI,at=Math.atan,cos=Math.cos;
+function model(s){
+const{D0,H0,a,h0,hg,dg,l,T,eref,elens}=s;
+const R0=D0/2,r0=Math.sqrt(a/Math.PI),d0=2*r0,rg=dg/2;
+const p=(H0+Math.hypot(H0,R0))/(2*R0*R0),rho=p*r0,h=p*h0,R=p*R0,H=p*H0;
+const P=x=>x*x-.25,c=x=>h===0?0:h*Math.min(x/P(x),rho/Math.abs(h));
+const A1=x=>{const q=P(x)-h;return at((x-c(x))/q)-at((x-rho)/q)},A2=x=>{const q=P(x)-h;return at((x+rho)/q)-at((x-c(x))/q)};
+const amax=f=>{let b=.5,bv=-1;for(let i=0;i<=1500;i++){const x=.5+Math.max(0,R-.5)*i/1500,v=f(x);if(v>bv){bv=v;b=x}}return b};
+const w1=amax(A1),w2=amax(A2);
+const xb=Math.sqrt(Math.max(0,h+.25)),xvis=Math.max(xb,.5*(Math.abs(h)/rho+Math.hypot(1,h/rho)));
+const u=(p*hg-h)/(p*rg),gc=Math.max(xb,.5*(u+Math.sqrt(Math.max(0,u*u+4*h+1))));
+const gf=.5*(hg/rg+Math.hypot(1,hg/rg)),mE=(p*hg-h)/(p*rg-rho);
+const gE=Math.max(xb,(mE+Math.sqrt(Math.max(0,mE*mE-4*(rho*mE-h-.25))))/2);
+const xIC=Math.max(w1,gE),xPI=Math.max(xvis,gf);
+const Hs=[A1(R),A2(R)],Co=[Math.max(A1(xIC),A2(w2)),at(rho/Math.hypot(gc,P(gc)-p*hg))],Sp=[at((R-rho)/(H-h)),at((R+rho)/(H-h))];
+const HI=Math.min(...Hs),HO=Math.max(...Hs),CI=Math.min(...Co),CO=Math.max(...Co),SI=Math.min(...Sp),SO=Math.max(...Sp);
+const L=l/(Math.PI*a),I=L*elens*(a+eref*Math.PI*(R0*R0-xPI*xPI/(p*p)));
+const C=(x,y)=>x*x/(y*y+x*x),out=l*elens*(C(R,H-h)+eref*(C(rg,hg-h0)-C(R0,H0-h0)));
+const Pil=t=>cos(t)**3/(T*T),IB=L*a*elens,LE=IB*Pil(0),D=t=>T*Math.tan(t),Af=x=>at(x/T);
+const LHI=I*Pil(0),LHO=LHI*Math.sqrt(D(HI)/D(HO)),k=(CO-CI)/(CO-HO);
+const LCI=LHO**k*LE**((CI-HO)/(CO-HO))*k;
+const LCO=IB*cos(CO)**4*Pil(CO),LSI=IB*cos(SI)**4*Pil(SI);
+const pw=Math.log(LHO/LHI)/Math.log(D(HO)/D(HI)),ce=LHI/D(HI)**pw,po=Math.log(LCO/LCI)/Math.log(D(CO)/D(CI)),co=LCI/D(CI)**po;
+const rCI=Math.log(LHO/LCI)/(D(HO)-D(CI));
+const dHO=D(HO),dCI=D(CI),dCO=D(CO),dSI=D(SI),dSO=D(SO);
+const B=x=>{let v;
+if(x<=dHO)v=Math.min(LHI,ce*x**pw);else if(x<=dCI)v=LCI*Math.exp(rCI*(x-dCI));else if(x<=dCO)v=co*x**po;else if(x<=dSI)v=IB*cos(Af(x))**4*Pil(Af(x));else if(x<=dSO)v=LSI/(dSI-dSO)*(x-dSO);else v=0;
+
+return isFinite(v)&&v>0?v:0};
+return{B,I,out,LHI,HI,HO,CI,CO,SI,SO,dHO,dCI,dCO,dSI,dSO,T}}
+function tone(s){const Lsat=250*s.fs*s.fs*s.sh/s.iso,g=1/2.2,CAL=.1;
+return x=>{const e=x>0?Math.pow(.18*x/Lsat,s.con)*Math.pow(CAL,1-s.con):0,t=e*(2.51*e+.03)/(e*(2.43*e+.59)+.14);return Math.pow(t,g)}}
+const f=(x,d=0)=>isFinite(x)?x.toLocaleString("en",{maximumFractionDigits:d}):"n/a",dg=x=>f(x*DEG,1)+"°";
+function grid(cx,V,N){if(!$("grid").checked)return;const R=N/2,k=R/V,st=[.2,.5,1,2,5,10,20,50,100,200,500].find(s=>V/s<=5)||500;cx.save();cx.lineWidth=1;cx.font="11px Instrument Sans,sans-serif";cx.fillStyle="rgba(255,255,255,.5)";for(let n=-Math.floor(V/st);n*st<=V;n++){const v=+(n*st).toFixed(1),t=R+v*k;cx.strokeStyle=v===0?"rgba(255,255,255,.35)":"rgba(255,255,255,.14)";cx.beginPath();cx.moveTo(t,0);cx.lineTo(t,N);cx.moveTo(0,t);cx.lineTo(N,t);cx.stroke();if(v>0){cx.fillText(v,t+2,R-3);cx.fillText(v,R+3,t-2)}}cx.restore()}
+function circles(cx,m,V,N){if(!$("circ").checked)return;const R=N/2;cx.lineWidth=1.2;[[m.HI,m.HO,"rgba(150,125,225,.6)"],[m.CI,m.CO,"rgba(215,100,95,.6)"],[m.SI,m.SO,"rgba(220,150,70,.6)"]].forEach(([i,o,c])=>{cx.strokeStyle=c;[i,o].forEach(t=>{cx.beginPath();cx.arc(R,R,m.T*Math.tan(t)/V*R,0,7);cx.stroke()})})}
+function refl(){const cv=$("refl"),c=cv.getContext("2d"),W=cv.width,Hh=cv.height,{D0,H0,a,h0,hg,dg}=S,R0=D0/2,r0=Math.sqrt(a/Math.PI),rg=dg/2,p=(H0+Math.hypot(H0,R0))/(2*R0*R0),x0=.5/p;
+const ml=30,mr=30,mt=26,mb=46,k=Math.min((W-ml-mr)/D0,(Hh-mt-mb)/H0),cx0=ml+(W-ml-mr)/2,X=x=>cx0+x*k,Y=y=>Hh-mb-y*k,ns=L=>[1,2,5,10,20,50].find(s=>L/s<=6)||50,cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue("--ink").trim(),mut=cs.getPropertyValue("--mut").trim();
+c.clearRect(0,0,W,Hh);c.font="10px Instrument Sans,sans-serif";c.textAlign="center";c.strokeStyle=ink;c.lineWidth=2;
+[-1,1].forEach(sg=>{c.beginPath();for(let i=0;i<=40;i++){const x=x0+(R0-x0)*i/40,y=((p*x)**2-.25)/p;i?c.lineTo(X(sg*x),Y(y)):c.moveTo(X(sg*x),Y(y))}c.stroke()});
+c.beginPath();c.moveTo(X(-R0),Y(H0));c.lineTo(X(R0),Y(H0));c.stroke();
+c.lineWidth=1;c.strokeStyle=c.fillStyle=mut;c.setLineDash([4,4]);c.beginPath();c.moveTo(X(-R0),Y(0));c.lineTo(X(R0),Y(0));c.stroke();c.setLineDash([]);
+const sx=ns(D0),sy=ns(H0),by=Y(0)+28,ty=Y(H0)-8,lx=X(-R0)-8,rx=X(R0)+8;c.beginPath();
+c.moveTo(X(-R0),by);c.lineTo(X(R0),by);for(let v=-Math.floor(R0/sx)*sx;v<=R0;v+=sx){c.moveTo(X(v),by);c.lineTo(X(v),by+3);c.fillText(v,X(v),by+13)}
+c.moveTo(X(-R0),ty);c.lineTo(X(R0),ty);c.moveTo(X(-R0),ty-3);c.lineTo(X(-R0),ty+3);c.moveTo(X(R0),ty-3);c.lineTo(X(R0),ty+3);
+c.moveTo(lx,Y(0));c.lineTo(lx,Y(H0));for(let v=0;v<=H0;v+=sy){c.moveTo(lx,Y(v));c.lineTo(lx-3,Y(v))}
+c.moveTo(rx,Y(0));c.lineTo(rx,Y(H0));c.moveTo(rx-3,Y(0));c.lineTo(rx+3,Y(0));c.moveTo(rx-3,Y(H0));c.lineTo(rx+3,Y(H0));c.stroke();
+c.fillText("Ø "+f(D0,1),cx0,ty-5);c.textAlign="right";for(let v=0;v<=H0;v+=sy)c.fillText(v,lx-5,Y(v)+3);
+c.save();c.translate(rx+12,(Y(0)+Y(H0))/2);c.rotate(Math.PI/2);c.textAlign="center";c.fillText(f(H0,1),0,0);c.restore();
+const lr=1/p,ly=Y(0)+10;c.beginPath();c.moveTo(X(-x0),ly);c.lineTo(X(x0),ly);c.moveTo(X(-x0),ly-4);c.lineTo(X(-x0),ly+4);c.moveTo(X(x0),ly-4);c.lineTo(X(x0),ly+4);c.stroke();c.textAlign="center";c.fillText("Ø "+f(lr,2),cx0,ly+11);
+c.strokeStyle=ink;c.globalAlpha=.6;c.beginPath();c.moveTo(X(-rg),Y(0));c.lineTo(X(-rg),Y(hg));c.lineTo(X(rg),Y(hg));c.lineTo(X(rg),Y(0));c.stroke();c.globalAlpha=1;
+c.strokeStyle="#fb923c";c.lineWidth=4;c.beginPath();c.moveTo(X(-r0),Y(h0));c.lineTo(X(r0),Y(h0));c.stroke()}
+$("circ").onchange=$("grid").onchange=go;
+let q=0;function go(){cancelAnimationFrame(q);q=requestAnimationFrame(draw)}
+function draw(){flag();
+const m=model(S),tm=tone(S),cv=$("beam"),cx=cv.getContext("2d"),N=cv.width,img=cx.createImageData(N,N),V=S.T/S.zoom;
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=(i+.5-N/2)/(N/2),dy=(j+.5-N/2)/(N/2),r=V*Math.hypot(dx,dy);
+let v=tm(m.B(r));v=isFinite(v)?Math.max(0,Math.min(1,v)):0;const o=4*(j*N+i),g=255*v;img.data[o]=img.data[o+1]=img.data[o+2]=g;img.data[o+3]=255}
+cx.putImageData(img,0,0);
+grid(cx,V,N);circles(cx,m,V,N);refl();$("cap").textContent=`Wall view: ${f(2*V,1)} m square, wall at ${f(S.T)} m${$("circ").checked&&m.T*Math.tan(m.SO)>V?" (spill circles extend past this view)":""}`;
+const sig=x=>x<10?x.toLocaleString("en",{maximumSignificantDigits:2}):f(x,1),full=(i,o)=>`${f(2*i*DEG,1)}° – ${f(2*o*DEG,1)}°`;
+const st=[[f(2*Math.sqrt(m.I),0),"ANSI beam distance (m)"],[f(m.I),"Peak intensity (cd)"],[sig(m.LHI),"Centre illuminance (lx)"],[f(m.out),"Output (lm)"]],an=[[full(m.HI,m.HO),"Hotspot angle (full)"],[full(m.CI,m.CO),"Corona angle (full)"],[full(m.SI,m.SO),"Spill angle (full)"]];
+const card=([b,t],c)=>`<div class="stat ${c}"><b>${b}</b><span>${t}</span></div>`;$("stats").innerHTML=st.map(x=>card(x,"big")).join("");$("angles").innerHTML=an.map(x=>card(x,"")).join("");
+const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
+const pc=$("prof"),c=pc.getContext("2d"),W=pc.width,Ht=pc.height,ml=48,mb=36,xm=m.dSO;
+c.clearRect(0,0,W,Ht);c.font="12px Instrument Sans,sans-serif";
+const xs=[],ys=[];for(let i=-400;i<=400;i++){const x=xm*i/400;xs.push(x);ys.push(Math.log10(Math.max(m.B(Math.abs(x)),1e-9)))}
+const top=Math.ceil(Math.max(...ys,0)),bot=Math.max(top-8,Math.floor(Math.min(...ys.filter(y=>y>-9),top-1)));
+const X=x=>ml+(x+xm)/(2*xm)*(W-ml-8),Y=y=>8+(top-y)/(top-bot)*(Ht-mb-8);
+c.strokeStyle=col("--line");c.fillStyle=col("--mut");c.lineWidth=1;
+for(let y=bot;y<=top;y++){c.beginPath();c.moveTo(ml,Y(y));c.lineTo(W-8,Y(y));c.stroke();c.fillText("1e"+y,4,Y(y)+4)}
+[[m.dHO,"hotspot out"],[m.dCI,"corona in"],[m.dCO,"corona out"],[m.dSI,"spill in"],[m.dSO,"spill out"]].forEach(([x,t],i)=>{if(x>xm)return;c.setLineDash([4,4]);c.beginPath();c.moveTo(X(x),8);c.lineTo(X(x),Ht-mb);c.moveTo(X(-x),8);c.lineTo(X(-x),Ht-mb);c.stroke();c.setLineDash([]);c.fillText(t,Math.min(X(x)+3,W-62),22+(i%2)*14)});
+c.strokeStyle=col("--acc");c.lineWidth=2.2;c.beginPath();let on=false;
+xs.forEach((x,i)=>{if(ys[i]<=-8.9){on=false;return}on?c.lineTo(X(x),Y(ys[i])):c.moveTo(X(x),Y(ys[i]));on=true});c.stroke();
+c.fillStyle=col("--mut");c.strokeStyle=col("--mut");c.lineWidth=1;c.textAlign="center";const sx=[.5,1,2,5,10,20,50,100,200,500].find(s=>xm/s<=5)||500;c.beginPath();for(let n=-Math.floor(xm/sx);n*sx<=xm;n++){const v=n*sx;c.moveTo(X(v),Ht-mb);c.lineTo(X(v),Ht-mb+4);c.fillText(v,X(v),Ht-mb+15)}c.stroke();c.fillText("distance from axis (m)",W/2,Ht-2);c.textAlign="left"}
+draw();
+</script>
+</body>
+</html>
